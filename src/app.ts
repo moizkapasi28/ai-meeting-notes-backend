@@ -2,12 +2,17 @@ import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
 
 import { AuthRoutes } from "./routes/index.js";
 import dbPlugin from "./plugins/db-plugin.js";
 import responsePlugin from "./plugins/response-plugin.js";
 import { ApiError } from "@/utils/api-error.js";
+import jwt from "@fastify/jwt";
+import { jwtOptions } from "./utils/jwt-token.js";
 
 export const buildApp = () => {
   const app: FastifyInstance = Fastify({
@@ -17,10 +22,10 @@ export const buildApp = () => {
         target: "pino-pretty",
         options: {
           translateTime: "HH:MM:ss Z",
-          ignore: "pid,hostname"
-        }
-      }
-    }
+          ignore: "pid,hostname",
+        },
+      },
+    },
   }).withTypeProvider<ZodTypeProvider>();
 
   app.register(cors, {
@@ -31,6 +36,7 @@ export const buildApp = () => {
   app.register(helmet);
   app.register(dbPlugin);
   app.register(responsePlugin);
+  app.register(jwt, jwtOptions);
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -42,10 +48,15 @@ export const buildApp = () => {
 
     // Validation errors from fastify-type-provider-zod
     if ("validation" in err && Array.isArray(err.validation)) {
-      const validationIssue = err.validation as { instancePath: string; message: string }[];
+      const validationIssue = err.validation as {
+        instancePath: string;
+        message: string;
+      }[];
 
       const errors = validationIssue.map((issue) => ({
-        field: issue.instancePath.startsWith("/") ? issue.instancePath.substring(1) : issue.instancePath,
+        field: issue.instancePath.startsWith("/")
+          ? issue.instancePath.substring(1)
+          : issue.instancePath,
         message: issue.message,
       }));
 

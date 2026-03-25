@@ -1,10 +1,17 @@
-import { PrismaClient } from "@prisma/client";
-import type { RegisterSchemaType } from "@/validations/auth-validations.js";
-import { hashPassword } from "@/utils/helper.js";
 import { ApiError } from "@/utils/api-error.js";
+import { comparePassword, hashPassword } from "@/utils/helper.js";
+import type {
+  LoginSchemaType,
+  RegisterSchemaType,
+} from "@/validations/auth-validations.js";
+import { PrismaClient } from "@prisma/client";
+import type { TokenService } from "@/services/token-service.js";
 
 export class AuthService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly tokenService: TokenService,
+  ) {}
 
   async getUserByEmail(email: string) {
     return this.prisma.user.findUnique({
@@ -19,7 +26,7 @@ export class AuthService {
       throw new ApiError(
         409,
         "USER_ALREADY_EXISTS",
-        "User already exists with this email"
+        "User already exists with this email",
       );
     }
 
@@ -41,7 +48,42 @@ export class AuthService {
 
     return user;
   }
-}
 
-// Prefer constructing AuthService where you have access
-// to the Fastify Prisma instance (e.g. in controllers).
+  async loginUser(input: LoginSchemaType) {
+    const user = await this.getUserByEmail(input.email);
+
+    if (!user) {
+      throw new ApiError(
+        401,
+        "INVALID_CREDENTIALS",
+        "Invalid email or password",
+      );
+    }
+
+    const isValid = await comparePassword(user.password, input.password);
+
+    if (!isValid) {
+      throw new ApiError(
+        401,
+        "INVALID_CREDENTIALS",
+        "Invalid email or password",
+      );
+    }
+
+    const token = this.tokenService.signUserAccessToken({
+      id: user.id,
+      email: user.email,
+    });
+
+    // Never return password hashes to clients.
+    return {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        createdAt: user.createdAt,
+      },
+      token,
+    };
+  }
+}
