@@ -13,7 +13,7 @@
       "@types/*": ["src/types/*"],
       "@middleware/*": ["src/middleware/*"],
       "@routes/*": ["src/routes/*"],
-      "@services/*": ["src/services/*"],
+      "@services/*": ["src/services/*"]
     },
 
     "module": "nodenext",
@@ -25,7 +25,6 @@
     "sourceMap": true,
     "declaration": true,
     "declarationMap": true,
-
 
     "strict": true,
     "noUncheckedIndexedAccess": true,

@@ -52,7 +52,7 @@ export class AuthService {
   async loginUser(input: LoginSchemaType) {
     const user = await this.getUserByEmail(input.email);
 
-    if (!user) {
+    if (!user || !user.password) {
       throw new ApiError(
         401,
         "INVALID_CREDENTIALS",
@@ -85,5 +85,46 @@ export class AuthService {
       },
       token,
     };
+  }
+
+  async googleAuth(
+    email: string,
+    name: string,
+    googleId: string,
+    avatar?: string,
+  ) {
+    let user = await this.getUserByEmail(email);
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          name,
+          googleId,
+          avatar: avatar ?? null,
+          provider: "GOOGLE",
+          emailVerfified: true,
+        },
+        select: {
+          id: true,
+          email: true,
+          googleId: true,
+          name: true,
+          password: true,
+          provider: true,
+          avatar: true,
+          emailVerfified: true,
+          createdAt: true,
+          updatedAt: true,
+          deletedAt: true,
+        },
+      });
+    }
+
+    const token = this.tokenService.signUserAccessToken({
+      id: user.id,
+      email: user.email,
+    });
+
+    return { user, token };
   }
 }
